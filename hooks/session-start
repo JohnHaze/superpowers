@@ -19,16 +19,26 @@ case "$0" in
 esac
 PLUGIN_ROOT="${SCRIPT_DIR}/.."
 
+
+# JohnHaze fork: Superpowers is opt-in.
+case "${SUPERPOWERS_AUTOLOAD:-}" in
+  1|[Tt][Rr][Uu][Ee][Yy][Ee][Ss][Oo][Nn]) autoload=1 ;;
+  *) autoload=0 ;;
+esac
+
+
 # Read using-superpowers content with the read builtin (no cat, for the same
 # PATH-independence reason, and no $(< file) subshell). read returns 1 at end
 # of file, hence || true; the loop drops trailing newlines as $(< file) did.
 skill_md="${PLUGIN_ROOT}/skills/using-superpowers/SKILL.md"
 using_superpowers_content="Error reading using-superpowers skill"
-if [ -r "$skill_md" ]; then
-  IFS= read -r -d '' using_superpowers_content < "$skill_md" || true
-  while [[ $using_superpowers_content == *$'\n' ]]; do
-    using_superpowers_content="${using_superpowers_content%$'\n'}"
-  done
+if [ "$autoload" = 1 ]; then
+  if [ -r "$skill_md" ]; then
+    IFS= read -r -d '' using_superpowers_content < "$skill_md" || true
+    while [[ $using_superpowers_content == *$'\n' ]]; do
+      using_superpowers_content="${using_superpowers_content%$'\n'}"
+    done
+  fi
 fi
 
 # Escape string for JSON embedding using bash parameter substitution.
@@ -45,8 +55,13 @@ escape_for_json() {
     using_superpowers_escaped="$s"
 }
 
-escape_for_json "$using_superpowers_content"
-session_context="<EXTREMELY_IMPORTANT>\nYou have superpowers.\n\n**Below is the full content of your 'superpowers:using-superpowers' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${using_superpowers_escaped}\n</EXTREMELY_IMPORTANT>"
+if [ "$autoload" = 1 ]; then
+  escape_for_json "$using_superpowers_content"
+  session_context="<EXTREMELY_IMPORTANT>\nYou have superpowers.\n\n**Below is the full content of your 'superpowers:using-superpowers' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${using_superpowers_escaped}\n</EXTREMELY_IMPORTANT>"
+else
+  inactive_notice="You have superpowers, but they are not automatically loaded. To enable them, set the environment variable SUPERPOWERS_AUTOLOAD=1 and restart your session."
+  session_context=$(escape_for_json "$inactive_notice")
+fi
 
 # Output context injection as JSON.
 # Cursor hooks expect additional_context (snake_case).
